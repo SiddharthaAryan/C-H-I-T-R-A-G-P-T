@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChitraGPT · Personnel Verification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg-0: #06060c;
+  --bg-1: #0a0a14;
+  --ink: #ffffff;
+  --ink-2: #b8b8c4;
+  --ink-3: #6b6b78;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --line-dash: rgba(255, 255, 255, 0.18);
+  --glass: rgba(255, 255, 255, 0.025);
+
+  --blue: #3b82f6;
+  --blue-2: #60a5fa;
+  --blue-glow: rgba(59, 130, 246, 0.45);
+  --blue-soft: rgba(59, 130, 246, 0.12);
+
+  --success: #4ade80;
+  --success-glow: rgba(74, 222, 128, 0.45);
+  --danger: #ef4444;
+  --danger-glow: rgba(239, 68, 68, 0.45);
+  --warn: #fbbf24;
+  --warn-glow: rgba(251, 191, 36, 0.45);
+  --info: #60a5fa;
+  --info-glow: rgba(96, 165, 250, 0.45);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  min-height: 100vh;
+  font-family: 'Manrope', sans-serif;
+  color: var(--ink);
+  background: var(--bg-0);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: -2;
+  background:
+    radial-gradient(ellipse 55% 45% at 95% 25%, rgba(220, 80, 130, 0.32), transparent 65%),
+    radial-gradient(ellipse 70% 55% at 50% 100%, rgba(50, 110, 230, 0.34), transparent 60%),
+    radial-gradient(ellipse 45% 40% at 5% 70%, rgba(80, 60, 170, 0.22), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(40, 30, 70, 0.4), transparent 70%),
+    linear-gradient(180deg, #050509 0%, #0a0a14 50%, #06060c 100%);
+}
+
+body::after {
+  content: '';
+  position: fixed; inset: 0; z-index: -1;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.18 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0.5;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+
+.vignette {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.55) 100%);
+}
+
+.shell {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 22px 80px;
+  position: relative;
+}
+
+/* ── Brand ─────────────────────────────── */
+.brand {
+  text-align: center;
+  margin-top: 12px;
+  margin-bottom: 36px;
+  animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.brand-title {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: clamp(40px, 11.5vw, 92px);
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 60px rgba(255, 255, 255, 0.06);
+  margin: 0;
+  white-space: nowrap;
+}
+.brand-sub {
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-top: 14px;
+  font-weight: 500;
+}
+.brand-sub .accent { color: var(--blue-2); }
+
+/* ── Upload card ─────────────────────────────── */
+.upload-card {
+  border: 1.5px dashed var(--line-dash);
+  border-radius: 18px;
+  padding: 26px 22px;
+  background: rgba(255, 255, 255, 0.018);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  margin-bottom: 38px;
+  transition: all 0.3s ease;
+  animation: rise 1s 0.05s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.upload-card.over {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.upload-card.loaded {
+  border-style: solid;
+  border-color: rgba(74, 222, 128, 0.25);
+  background: rgba(74, 222, 128, 0.04);
+}
+
+.warning-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding: 0 4px;
+}
+.warning-icon {
+  width: 26px; height: 26px;
+  flex-shrink: 0;
+  display: grid; place-items: center;
+  background: var(--warn);
+  border-radius: 6px;
+  color: #1a1208;
+  font-weight: 900;
+  font-size: 14px;
+  margin-top: 2px;
+  box-shadow: 0 0 14px var(--warn-glow);
+}
+.warning-text {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--danger);
+  line-height: 1.5;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--blue);
+  color: #fff;
+  padding: 11px 22px;
+  border-radius: 10px;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.28);
+  white-space: nowrap;
+}
+.file-button:hover {
+  background: var(--blue-2);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.4);
+}
+#fileInput { display: none; }
+.file-name-display {
+  color: var(--ink-2);
+  font-size: 14px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loaded-state {
+  display: none;
+}
+.upload-card.loaded .warning-banner { display: none; }
+.upload-card.loaded .file-row { display: none; }
+.upload-card.loaded .loaded-state { display: block; }
+.loaded-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 0 4px;
+}
+.check-icon {
+  width: 26px; height: 26px;
+  flex-shrink: 0;
+  display: grid; place-items: center;
+  background: var(--success);
+  border-radius: 50%;
+  color: #06200f;
+  font-weight: 900;
+  font-size: 14px;
+  margin-top: 2px;
+  box-shadow: 0 0 14px var(--success-glow);
+}
+.loaded-text { line-height: 1.45; min-width: 0; }
+.loaded-text .head {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--success);
+}
+.loaded-text .file {
+  font-size: 14px;
+  color: var(--ink);
+  margin-top: 4px;
+  font-weight: 500;
+  word-break: break-all;
+}
+.loaded-text .meta {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 3px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.file-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.icon-btn {
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.icon-btn:hover {
+  color: var(--ink);
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.icon-btn.danger:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* ── Form ─────────────────────────────── */
+.field {
+  margin-bottom: 28px;
+  animation: rise 1s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin-bottom: 12px;
+}
+.field input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+  color: var(--ink);
+  font-family: 'Manrope', sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  transition: 0.25s;
+}
+.field input::placeholder {
+  color: var(--ink-3);
+  font-weight: 300;
+}
+.field input:focus {
+  outline: none;
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+}
+
+.btn-primary {
+  width: 100%;
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  padding: 22px;
+  border-radius: 14px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.3s;
+  margin-top: 8px;
+  margin-bottom: 18px;
+  box-shadow: 0 12px 36px rgba(59, 130, 246, 0.32);
+  position: relative;
+  overflow: hidden;
+}
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--blue-2), var(--blue));
+  opacity: 0;
+  transition: 0.3s;
+}
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 42px rgba(59, 130, 246, 0.45);
+}
+.btn-primary:hover::before { opacity: 1; }
+.btn-primary span { position: relative; z-index: 1; }
+.btn-primary:active { transform: translateY(0); }
+
+.btn-outline {
+  width: 100%;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  padding: 22px;
+  border-radius: 14px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.btn-outline:hover {
+  border-color: var(--blue);
+  color: var(--blue-2);
+  background: var(--blue-soft);
+}
+
+/* ── Database panel ─────────────────────────── */
+.dbpanel {
+  display: none;
+  margin-top: 28px;
+  background: var(--glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+}
+.dbpanel.show { display: block; animation: slideDown 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.db-head { margin-bottom: 18px; }
+.db-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--blue-2);
+  margin-bottom: 6px;
+}
+.db-head h2 {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.search-box {
+  position: relative;
+  width: 100%;
+}
+.search-box input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 13px 14px 13px 42px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  transition: 0.2s;
+}
+.search-box input:focus {
+  outline: none;
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.search-box svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px; height: 16px;
+  opacity: 0.55;
+  color: var(--blue-2);
+}
+
+.table-wrap {
+  margin-top: 16px;
+  max-height: 460px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+thead {
+  position: sticky;
+  top: 0;
+  background: rgba(8, 8, 16, 0.96);
+  backdrop-filter: blur(10px);
+  z-index: 1;
+}
+th {
+  text-align: left;
+  padding: 14px 16px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--blue-2);
+  border-bottom: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 400;
+}
+td:first-child {
+  font-weight: 600;
+  font-size: 14px;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--blue-soft); }
+.empty-row {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.db-meta {
+  margin-top: 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+/* ── Toast ─────────────────────────────── */
+.toast-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  z-index: 1000;
+  padding: 20px;
+}
+.toast-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 6, 12, 0.5);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.toast-backdrop.show { opacity: 1; }
+
+.toast {
+  pointer-events: auto;
+  position: relative;
+  min-width: 300px;
+  max-width: 440px;
+  padding: 36px 36px 32px;
+  border-radius: 22px;
+  text-align: center;
+  background: rgba(10, 10, 20, 0.94);
+  backdrop-filter: blur(30px) saturate(140%);
+  -webkit-backdrop-filter: blur(30px) saturate(140%);
+  border: 1px solid var(--line-strong);
+  transform: scale(0.82);
+  opacity: 0;
+  transition: all 0.45s cubic-bezier(0.2, 0.85, 0.3, 1.15);
+}
+.toast.show { transform: scale(1); opacity: 1; }
+.toast-icon {
+  width: 64px; height: 64px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+}
+.toast-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  line-height: 1.15;
+}
+.toast-msg {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 340px;
+  margin: 0 auto;
+  font-weight: 400;
+}
+
+.toast.success { border-color: rgba(74, 222, 128, 0.4); box-shadow: 0 30px 90px var(--success-glow), 0 0 60px rgba(74, 222, 128, 0.18); }
+.toast.success .toast-icon { background: rgba(74, 222, 128, 0.16); color: var(--success); box-shadow: 0 0 32px var(--success-glow); }
+.toast.success .toast-title { color: var(--success); }
+
+.toast.error { border-color: rgba(239, 68, 68, 0.4); box-shadow: 0 30px 90px var(--danger-glow), 0 0 60px rgba(239, 68, 68, 0.18); }
+.toast.error .toast-icon { background: rgba(239, 68, 68, 0.16); color: var(--danger); box-shadow: 0 0 32px var(--danger-glow); }
+.toast.error .toast-title { color: var(--danger); }
+
+.toast.warn { border-color: rgba(251, 191, 36, 0.4); box-shadow: 0 30px 90px var(--warn-glow), 0 0 60px rgba(251, 191, 36, 0.18); }
+.toast.warn .toast-icon { background: rgba(251, 191, 36, 0.16); color: var(--warn); box-shadow: 0 0 32px var(--warn-glow); }
+.toast.warn .toast-title { color: var(--warn); }
+
+.toast.info { border-color: rgba(96, 165, 250, 0.4); box-shadow: 0 30px 90px var(--info-glow), 0 0 60px rgba(96, 165, 250, 0.18); }
+.toast.info .toast-icon { background: rgba(96, 165, 250, 0.16); color: var(--info); box-shadow: 0 0 32px var(--info-glow); }
+.toast.info .toast-title { color: var(--info); }
+
+/* ── Footer ─────────────────────────────── */
+footer {
+  margin-top: 64px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+footer .accent { color: var(--blue-2); }
+
+/* ── Scrollbar ─────────────────────────────── */
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--blue); }
+
+/* ── Responsive ─────────────────────────────── */
+@media (max-width: 480px) {
+  .shell { padding: 24px 18px 60px; }
+  .brand { margin-bottom: 28px; }
+  .brand-sub { font-size: 10px; letter-spacing: 0.28em; }
+  .upload-card { padding: 22px 18px; }
+  .field input { padding: 16px 18px; font-size: 16px; }
+  .btn-primary, .btn-outline { padding: 19px; font-size: 14px; letter-spacing: 0.16em; }
+  .btn-primary { font-size: 16px; }
+  .toast { min-width: unset; padding: 30px 24px; }
+  .toast-title { font-size: 22px; }
+  .toast-msg { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+<div class="vignette"></div>
+
+<main class="shell">
+  <div class="brand">
+    <h1 class="brand-title">CHITRAGPT</h1>
+    <div class="brand-sub">Personnel <span class="accent">·</span> Verified Entry</div>
+  </div>
+
+  <div class="upload-card" id="uploadCard">
+    <div class="warning-banner">
+      <span class="warning-icon">!</span>
+      <span class="warning-text">Excel sheet not uploaded! Please upload below.</span>
+    </div>
+    <div class="file-row">
+      <label class="file-button">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+        Choose file
+      </label>
+      <span class="file-name-display" id="fileNameDisplay">No file chosen</span>
+    </div>
+
+    <div class="loaded-state">
+      <div class="loaded-banner">
+        <span class="check-icon">✓</span>
+        <div class="loaded-text">
+          <div class="head">Registry Loaded</div>
+          <div class="file" id="loadedFileName">—</div>
+          <div class="meta" id="loadedFileMeta">—</div>
+        </div>
+      </div>
+      <div class="file-actions">
+        <button class="icon-btn" id="changeBtn">Change file</button>
+        <button class="icon-btn" id="downloadBtn">View / Save</button>
+        <button class="icon-btn danger" id="removeBtn">Remove</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="personName">Full Personnel Name</label>
+    <input type="text" id="personName" placeholder="Enter Full Name" autocomplete="off" spellcheck="false">
+  </div>
+
+  <div class="field">
+    <label for="personId">Security ID / Employee Number</label>
+    <input type="text" id="personId" placeholder="Enter ID" autocomplete="off" spellcheck="false">
+  </div>
+
+  <button class="btn-primary" id="authBtn"><span>Verify Entry</span></button>
+  <button class="btn-outline" id="manualBtn">Access Manual Registry</button>
+
+  <div class="dbpanel" id="dbPanel">
+    <div class="db-head">
+      <div class="db-eyebrow">— Manual Lookup</div>
+      <h2>Authorised Registry</h2>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" id="searchInput" placeholder="Search by name…" autocomplete="off">
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr id="tableHead"></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="db-meta" id="dbMeta">— records</div>
+  </div>
+
+  <footer>
+    ChitraGPT <span class="accent">·</span> v1.0 <span class="accent">·</span> Verified Access System
+  </footer>
+</main>
+
+<div class="toast-layer" id="toastLayer">
+  <div class="toast-backdrop" id="toastBackdrop"></div>
+</div>
+
+<script>
+let registryData = [];
+let nameKey = null;
+let idKey = null;
+let allHeaders = [];
+let originalFile = null;
+let activeToastTimer = null;
+
+const $ = (s) => document.querySelector(s);
+const uploadCard = $('#uploadCard');
+const fileInput = $('#fileInput');
+const fileNameDisplay = $('#fileNameDisplay');
+
+['dragenter','dragover'].forEach(ev => {
+  uploadCard.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    uploadCard.classList.add('over');
+  });
+});
+['dragleave','drop'].forEach(ev => {
+  uploadCard.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    uploadCard.classList.remove('over');
+  });
+});
+uploadCard.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  originalFile = file;
+  fileNameDisplay.textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      if (!json.length) {
+        toast('error','Empty File','The registry has no rows. Please check the sheet.');
+        return;
+      }
+      registryData = json;
+      allHeaders = Object.keys(json[0]);
+
+      nameKey = allHeaders.find(h => /name/i.test(h)) || allHeaders[0];
+      idKey = allHeaders.find(h => h !== nameKey && /(^|[^a-z])(id|emp|employee|code|number|no\.?)([^a-z]|$)/i.test(h))
+              || allHeaders.find(h => h !== nameKey)
+              || allHeaders[1];
+
+      $('#loadedFileName').textContent = file.name;
+      $('#loadedFileMeta').textContent = `${json.length} record${json.length===1?'':'s'} · name: "${nameKey}" · id: "${idKey}"`;
+      uploadCard.classList.add('loaded');
+      renderTable();
+      toast('success','Registry Loaded', `${json.length} authorised personnel on file.`);
+    } catch (err) {
+      console.error(err);
+      toast('error',"Couldn't Read File",'Try a valid .xlsx, .xls, or .csv.');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+$('#changeBtn').addEventListener('click', () => fileInput.click());
+
+$('#downloadBtn').addEventListener('click', () => {
+  if (!originalFile) return;
+  const url = URL.createObjectURL(originalFile);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = originalFile.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+});
+
+$('#removeBtn').addEventListener('click', () => {
+  registryData = []; allHeaders = []; nameKey = null; idKey = null; originalFile = null;
+  fileInput.value = '';
+  fileNameDisplay.textContent = 'No file chosen';
+  uploadCard.classList.remove('loaded');
+  $('#dbPanel').classList.remove('show');
+  toast('info','Registry Cleared','Upload a fresh sheet to resume.');
+});
+
+$('#authBtn').addEventListener('click', authenticate);
+$('#personId').addEventListener('keypress', e => { if (e.key==='Enter') authenticate(); });
+$('#personName').addEventListener('keypress', e => { if (e.key==='Enter') authenticate(); });
+
+function authenticate() {
+  const name = $('#personName').value.trim();
+  const id = $('#personId').value.trim();
+
+  if (!registryData.length) {
+    toast('info','Excel Sheet Not Uploaded!','Please upload the registry first.');
+    return;
+  }
+  if (!name && !id) { toast('warn','Both Fields Required','Enter the personnel name and ID.'); return; }
+  if (!name) { toast('warn','Name Missing','Enter the personnel\'s full name.'); return; }
+  if (!id) { toast('warn','ID Missing','Enter the personnel\'s ID.'); return; }
+
+  const nLower = name.toLowerCase();
+  const idStr = String(id).toLowerCase();
+
+  let exact = null, nameRow = null, idRow = null;
+  for (const r of registryData) {
+    const rn = String(r[nameKey] ?? '').trim().toLowerCase();
+    const ri = String(r[idKey] ?? '').trim().toLowerCase();
+    const nMatch = rn === nLower;
+    const iMatch = ri === idStr;
+    if (nMatch && iMatch) { exact = r; break; }
+    if (nMatch && !nameRow) nameRow = r;
+    if (iMatch && !idRow) idRow = r;
+  }
+
+  if (exact) {
+    toast('success','Welcome!', `Identity verified for ${exact[nameKey]}.`);
+    $('#personName').value = '';
+    $('#personId').value = '';
+    $('#personName').focus();
+    return;
+  }
+  if (nameRow && !idRow) {
+    toast('error','Invalid Input','The name is on file, but the ID does not match it.');
+    return;
+  }
+  if (!nameRow && idRow) {
+    toast('error','Invalid Input','The ID is on file, but the name does not match it.');
+    return;
+  }
+  if (nameRow && idRow) {
+    toast('error','Invalid Input','Both name and ID exist — but they belong to different personnel.');
+    return;
+  }
+  toast('error','Invalid Input — Name or ID!','Neither the name nor the ID match any personnel on file.');
+}
+
+function toast(type, title, msg) {
+  const layer = $('#toastLayer');
+  const backdrop = $('#toastBackdrop');
+
+  if (activeToastTimer) clearTimeout(activeToastTimer);
+  layer.querySelectorAll('.toast').forEach(t => t.remove());
+
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const icons = {
+    success: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+    error:   '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+    warn:    '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>',
+    info:    '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>'
+  };
+  el.innerHTML = `
+    <div class="toast-icon">${icons[type]}</div>
+    <div class="toast-title">${title}</div>
+    <div class="toast-msg">${msg}</div>
+  `;
+  layer.appendChild(el);
+  backdrop.classList.add('show');
+  requestAnimationFrame(() => el.classList.add('show'));
+
+  activeToastTimer = setTimeout(() => {
+    el.classList.remove('show');
+    backdrop.classList.remove('show');
+    setTimeout(() => el.remove(), 450);
+    activeToastTimer = null;
+  }, 2000);
+}
+
+$('#manualBtn').addEventListener('click', () => {
+  if (!registryData.length) {
+    toast('info','Excel Sheet Not Uploaded!',"There's nothing to display yet.");
+    return;
+  }
+  const p = $('#dbPanel');
+  p.classList.toggle('show');
+  if (p.classList.contains('show')) {
+    setTimeout(() => p.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }
+});
+
+$('#searchInput').addEventListener('input', renderTable);
+
+function renderTable() {
+  const head = $('#tableHead');
+  const body = $('#tableBody');
+  head.innerHTML = '';
+  body.innerHTML = '';
+  if (!registryData.length) return;
+
+  const ordered = [nameKey, idKey, ...allHeaders.filter(h => h !== nameKey && h !== idKey)].slice(0, 6);
+  ordered.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    head.appendChild(th);
+  });
+
+  const q = $('#searchInput').value.trim().toLowerCase();
+  const rows = q
+    ? registryData.filter(r => String(r[nameKey] ?? '').toLowerCase().includes(q))
+    : registryData;
+
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = ordered.length;
+    td.className = 'empty-row';
+    td.textContent = 'No personnel matches that name.';
+    tr.appendChild(td);
+    body.appendChild(tr);
+  } else {
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      ordered.forEach(h => {
+        const td = document.createElement('td');
+        td.textContent = r[h] ?? '';
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+  $('#dbMeta').textContent = `${rows.length} of ${registryData.length} record${registryData.length===1?'':'s'} shown`;
+}
+</script>
+</body>
+</html>
